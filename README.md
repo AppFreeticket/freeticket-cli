@@ -123,11 +123,13 @@ ft sales list --status CONFIRMED --json
 | `ft content-videos list` · `content-posts list\|create` · `content-lives list\|get\|playback-token` | Organization content; `content-posts create --data` publishes a post or article | ADMIN |
 | `ft waitlist list [--city <name>]` · `waitlist create --data` | Per-city waitlist of an enterprise landing (export with personal data); `create` needs an enterprise service key | ADMIN |
 | `ft courtesy-requests create --data '{"fullName":"…","email":"…","companion":{"fullName":"…"}}'` | Courtesy invitation request from an enterprise landing (enterprise service key; one per email, a resubmit is 409). The list lives in the dashboard (`/dashboard/cortesias`) | service key |
+| `ft raffles get <slug>` | Raffle or sign-up form definition of an enterprise landing: `kind` (`raffle` \| `form`), `status`, `fields` (choice fields carry `options`), `consents` (enterprise service key; Legend plan) | service key |
 | `ft merch products list` | Merch store products of the workspace's organization, DRAFT and PUBLISHED, with variants (Legend plan) | ADMIN / MERCH_MANAGER |
 | `ft merch products create` | Create product(s) as DRAFT: `--name` `--price <cop>` `--sizes XS,S,M` `--stock <n>` `--image <path>` (repeatable, uploaded through a signed URL) `--publish`; `--from-json <file>` for several (image paths relative to the file, no symlinks). The whole batch is validated first; `--json` prints `{ created, failed }` | ADMIN / MERCH_MANAGER |
 | `ft merch products images <id> --image <path>…` | Replace a product's photos with local files (repairs a partial `create`) | ADMIN / MERCH_MANAGER |
 | `ft merch products publish <id>` · `unpublish <id>` | Show / hide a product in the store (publishing needs the store setup done and an active variant) | ADMIN / MERCH_MANAGER |
 | `ft api-keys create <name>` · `list` · `revoke <id>` | Self-service API keys (the secret is shown once, never stored) | ADMIN |
+| `ft api <method> <path>` · `ft api --list [filter]` | Raw access to **any** operation of the B2B contract (`/api/v1`), including the ones without a command above. The route is checked against the committed contract before anything is sent; `-q name=value`, `-H 'Name: value'` (e.g. `Idempotency-Key`, `X-Customer-Session`), `-d <json\|@file>`, `--workspace`; every write asks for confirmation (`--yes` in scripts). Prints the JSON body | depends on the operation |
 | `ft admin login` · `me` · `workspaces` · `users` · `plans` · `feature-flags` · `tokens` · `audit-log` | Superadmin, cross-tenant — needs a SUPER_ADMIN session, not an API key. Includes `admin workspaces plan <id>` (assisted plan assignment), `plan-show <id>` (current plan) and `delete <id>` (soft delete; suspend first) and `webTemplate` / `customDomain` on `update` | SUPER_ADMIN |
 | `ft admin settlements list` · `get` · `upload` · `create` · `regenerate` · `attach` · `send` · `mark-paid` · `delete` | Organizer settlements across workspaces: create, send, mark as paid. See [`ft admin settlements`](#ft-admin-settlements) | SUPER_ADMIN |
 | `ft admin crm campaigns` · `batches` · `events` · `options` · `quota` · `preview` · `launch` · `test-send` · `suppressions` · `organizations` · `people search` | Master CRM: email / WhatsApp campaigns to buyers across workspaces. See [`ft admin crm`](#ft-admin-crm) | SUPER_ADMIN |
@@ -368,7 +370,9 @@ FT_OPENAPI_URL=https://admin.appfreeticket.com/api/v1/openapi.json pnpm sync-ope
 ```
 
 This downloads the spec, rewrites `openapi.json` (the diff becomes the explicit
-contract between teams), and regenerates `src/client/`. If an `operationId`
+contract between teams), and regenerates `src/client/` — including
+`src/client/routes.gen.ts`, the operation table `ft api` validates against, so a
+new endpoint is reachable through `ft api` the moment the contract is synced. If an `operationId`
 disappears, TypeScript fails during compilation so the breaking change is visible
 before merge.
 

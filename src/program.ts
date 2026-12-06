@@ -21,6 +21,7 @@ import {
   getMembershipPlans,
   getMembershipPlansId,
   getMembershipPlansIdSubscribers,
+  getRafflesSlug,
   getSales,
   getSalesId,
   getSalesIdAttempts,
@@ -64,6 +65,7 @@ import {
 } from "./client/sdk.gen";
 import { registerAccount } from "./commands/account";
 import { registerAdmin } from "./commands/admin";
+import { registerApi } from "./commands/api";
 import { registerApiKeys } from "./commands/api-keys";
 import { registerAuth } from "./commands/auth";
 import { registerEventDates } from "./commands/event-dates";
@@ -446,7 +448,7 @@ registerResource(program, {
   ],
 });
 
-// Courtesy invitation requests of an enterprise landing (contract 1.55): same
+// Courtesy invitation requests of an enterprise landing (contract 1.48): same
 // shape as the waitlist's `create` (enterprise service key; the org comes from
 // the key). One per (organization, email): a resubmit answers 409. The list and
 // CSV export live only in the dashboard (/dashboard/cortesias).
@@ -454,6 +456,16 @@ registerResource(program, {
   name: "courtesy-requests",
   describe: "Courtesy invitation requests of an enterprise landing",
   create: postCourtesyRequests,
+});
+
+// Raffle / sign-up form definition of an enterprise landing (contracts
+// 1.61-1.62, enterprise service key; the org comes from the key). `kind` is
+// `raffle` or `form`; choice fields carry `options`. Entries are the person's
+// own consent on the landing: `ft api POST /raffles/<slug>/entries` if needed.
+registerResource(program, {
+  name: "raffles",
+  describe: "Raffle and sign-up form definitions of an enterprise landing",
+  get: (opts) => getRafflesSlug({ path: { slug: opts.path.id } }),
 });
 
 // Merch store catalog (contract 1.38): products are born DRAFT; local photos
@@ -464,6 +476,8 @@ registerTickets(program);
 registerReports(program);
 registerApiKeys(program);
 registerAdmin(program);
+// Raw access to every /api/v1 operation, for the ones without a command.
+registerApi(program);
 
 // `--account <name>` goes wherever `--workspace` does: both narrow what one
 // command reads or acts on. Added here in one pass instead of next to every

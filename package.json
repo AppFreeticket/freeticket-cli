@@ -34,7 +34,7 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
-    "generate": "openapi-ts && openapi-ts -f openapi-ts.admin.config.ts",
+    "generate": "openapi-ts && openapi-ts -f openapi-ts.admin.config.ts && tsx scripts/gen-routes.ts",
     "sync-openapi": "tsx scripts/sync-openapi.ts",
     "sync-openapi:admin": "FT_OPENAPI_URL=${FT_ADMIN_OPENAPI_URL:-https://admin.appfreeticket.com/api/admin/openapi.json} FT_OPENAPI_OUT=admin-openapi.json tsx scripts/sync-openapi.ts",
     "lint": "biome check .",
