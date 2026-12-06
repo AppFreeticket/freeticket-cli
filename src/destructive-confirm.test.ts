@@ -202,20 +202,29 @@ describe("ft admin crm writes refuse without a TTY and without --yes", () => {
       sdk.postCrmCampaignsIdBatchesStop,
       sdk.getCrmCampaignsId,
     ],
-  ])("ft admin crm %j exits 1 and never calls the write", async (args, write, read) => {
-    await expect(
-      program.parseAsync(["node", "ft", "admin", "crm", ...(args as string[])]),
-    ).rejects.toThrow("exited");
-    expect(exit).toHaveBeenCalledWith(1);
-    // It got as far as showing the target (preview / campaign)...
-    expect(read).toHaveBeenCalledTimes(1);
-    // ...and the exit is the confirmation gate, not anything earlier.
-    const messages = stderr.mock.calls.map((c) => String(c[0]));
-    expect(messages.some((m) => /^Refusing: .*no TTY to confirm/.test(m))).toBe(
-      true,
-    );
-    expect(write).not.toHaveBeenCalled();
-  });
+  ])(
+    "ft admin crm %j exits 1 and never calls the write",
+    async (args, write, read) => {
+      await expect(
+        program.parseAsync([
+          "node",
+          "ft",
+          "admin",
+          "crm",
+          ...(args as string[]),
+        ]),
+      ).rejects.toThrow("exited");
+      expect(exit).toHaveBeenCalledWith(1);
+      // It got as far as showing the target (preview / campaign)...
+      expect(read).toHaveBeenCalledTimes(1);
+      // ...and the exit is the confirmation gate, not anything earlier.
+      const messages = stderr.mock.calls.map((c) => String(c[0]));
+      expect(
+        messages.some((m) => /^Refusing: .*no TTY to confirm/.test(m)),
+      ).toBe(true);
+      expect(write).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("ft admin crm/settlements money and re-enable writes refuse without a TTY and without --yes", () => {
