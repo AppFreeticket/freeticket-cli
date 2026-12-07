@@ -9,7 +9,7 @@
     "events",
     "api"
   ],
-  "homepage": "https://github.com/AppFreeticket/freeticket-cli#readme",
+  "homepage": "https://docs.appfreeticket.com/cli",
   "bugs": "https://github.com/AppFreeticket/freeticket-cli/issues",
   "repository": {
     "type": "git",
