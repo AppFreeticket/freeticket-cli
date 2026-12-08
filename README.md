@@ -342,7 +342,7 @@ backend can tell CLI traffic apart from the MCP server and from the dashboard:
 | `X-FT-Client` | `cli` |
 | `X-FT-Client-Name` | `ft` |
 | `X-FT-Client-Version` | the installed CLI version |
-| `X-FT-Command` | the command path, e.g. `events list` — command names only, never arguments, ids, emails or flag values |
+| `X-FT-Command` | the command path (max 64), e.g. `events list` — command names only, never arguments, ids, emails or flag values |
 
 They go only to the API `ft` already calls. The CLI sends no other telemetry
 from your machine.

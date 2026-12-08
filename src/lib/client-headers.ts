@@ -16,7 +16,8 @@ import pkg from "../../package.json" with { type: "json" };
  * email, slug or flag value can end up in it.
  */
 
-const COMMAND_MAX = 128;
+/** Same cap and charset free-admin applies to X-FT-Command. */
+const COMMAND_MAX = 64;
 
 let currentCommand: string | undefined;
 
@@ -31,8 +32,9 @@ export function commandPath(cmd: Command): string {
     names.unshift(c.name());
   return names
     .join(" ")
-    .replace(/[^a-z0-9 _-]/gi, "")
-    .slice(0, COMMAND_MAX);
+    .replace(/[^a-z0-9 _:-]/gi, "")
+    .slice(0, COMMAND_MAX)
+    .trim();
 }
 
 /** Set once per run by the preAction hook in program.ts. */
