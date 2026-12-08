@@ -332,6 +332,21 @@ and rewritten in the new layout on the next save.
 The `~/.freeticket/config.json` file is created with `0600` permissions (only
 your user can read it) because it stores your credentials. See [`.env.example`](./.env.example).
 
+### Client identification headers
+
+Every request `ft` sends to the FreeTicket API carries these headers, so the
+backend can tell CLI traffic apart from the MCP server and from the dashboard:
+
+| Header | Value |
+|---|---|
+| `X-FT-Client` | `cli` |
+| `X-FT-Client-Name` | `ft` |
+| `X-FT-Client-Version` | the installed CLI version |
+| `X-FT-Command` | the command path (max 64), e.g. `events list` — command names only, never arguments, ids, emails or flag values |
+
+They go only to the API `ft` already calls. The CLI sends no other telemetry
+from your machine.
+
 ## Pagination, errors, and money
 
 - **Pagination:** list responses include `page.nextCursor` / `page.hasMore`. The

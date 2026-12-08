@@ -2,6 +2,7 @@ import type { Command } from "commander";
 import { client } from "../client/client.gen";
 import { CONTRACT_VERSION, ROUTES } from "../client/routes.gen";
 import { configureClient, fail, unwrap } from "../lib/api";
+import { clientHeaders } from "../lib/client-headers";
 import { confirmOrExit, parseData } from "../lib/input";
 import { print } from "../lib/output";
 
@@ -175,6 +176,7 @@ signed download prints { "url": … }. Errors exit 1 with the API's code.`,
           method,
           redirect: "manual",
           headers: {
+            ...clientHeaders(),
             ...(cfg.headers as Record<string, string>),
             ...(body !== undefined
               ? { "Content-Type": "application/json" }
