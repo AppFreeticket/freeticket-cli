@@ -22,7 +22,7 @@ import type {
 import { configureAdminClient, fail } from "../lib/api";
 import { confirmOrExit, parseData } from "../lib/input";
 import { print } from "../lib/output";
-import { crmUnwrap, type ErrorHint } from "./admin-crm";
+import { crmUnwrap, type ErrorHint, writeOnce } from "./admin-crm";
 
 /**
  * `ft admin settlements …` writes (admin contract 1.9). Read-only `list` and
@@ -75,6 +75,8 @@ const unwrapS = <T>(res: {
   error?: unknown;
   response: Response;
 }): T => crmUnwrap(res, settlementErrorHint);
+
+const checkSettlement = (id: string) => `\`ft admin settlements get ${id}\``;
 
 /**
  * Reads a local PDF for `POST /settlements/files`: checks it exists, fits the
@@ -207,8 +209,10 @@ export function registerAdminSettlementWrites(root: Command): void {
         input.storagePath = file.storagePath;
         input.fileName = file.fileName;
       }
-      const body = unwrapS(
-        await postSettlements({ body: input as AdminSettlementCreateInput }),
+      const body = await writeOnce(
+        () => postSettlements({ body: input as AdminSettlementCreateInput }),
+        "`ft admin settlements list`",
+        settlementErrorHint,
       );
       print(body.data, { json: opts.json });
       if (!opts.json)
@@ -247,8 +251,10 @@ export function registerAdminSettlementWrites(root: Command): void {
         input.fixedFee = parseNumber("--fixed-fee", opts.fixedFee, 100000);
       await showSettlement(id);
       await confirmOrExit(`Regenerate the PDF of settlement ${id}?`, opts.yes);
-      const body = unwrapS(
-        await postSettlementsIdRegenerate({ path: { id }, body: input }),
+      const body = await writeOnce(
+        () => postSettlementsIdRegenerate({ path: { id }, body: input }),
+        checkSettlement(id),
+        settlementErrorHint,
       );
       print(body.data, { json: opts.json });
     });
@@ -288,8 +294,10 @@ export function registerAdminSettlementWrites(root: Command): void {
         ...file,
         ...(amount !== undefined ? { amount, confirm: true } : {}),
       };
-      const body = unwrapS(
-        await postSettlementsIdProofs({ path: { id }, body: input }),
+      const body = await writeOnce(
+        () => postSettlementsIdProofs({ path: { id }, body: input }),
+        checkSettlement(id),
+        settlementErrorHint,
       );
       print(body.data, { json: opts.json });
     });
@@ -308,8 +316,10 @@ export function registerAdminSettlementWrites(root: Command): void {
         `Send settlement ${id} to the organizer? They get an email`,
         opts.yes,
       );
-      const body = unwrapS(
-        await postSettlementsIdSend({ path: { id }, body: { confirm: true } }),
+      const body = await writeOnce(
+        () => postSettlementsIdSend({ path: { id }, body: { confirm: true } }),
+        checkSettlement(id),
+        settlementErrorHint,
       );
       print(body.data, { json: opts.json });
     });
@@ -349,11 +359,14 @@ export function registerAdminSettlementWrites(root: Command): void {
       );
       const proofs = [...(given as AdminSettlementFile[])];
       for (const f of files) proofs.push(await upload(s.organization.id, f));
-      const body = unwrapS(
-        await postSettlementsIdMarkPaid({
-          path: { id },
-          body: { confirm: true, proofs },
-        }),
+      const body = await writeOnce(
+        () =>
+          postSettlementsIdMarkPaid({
+            path: { id },
+            body: { confirm: true, proofs },
+          }),
+        checkSettlement(id),
+        settlementErrorHint,
       );
       print(body.data, { json: opts.json });
     });
@@ -372,8 +385,10 @@ export function registerAdminSettlementWrites(root: Command): void {
         `Delete settlement ${id}? This cannot be undone`,
         opts.yes,
       );
-      const body = unwrapS(
-        await deleteSettlementsId({ path: { id }, body: { confirm: true } }),
+      const body = await writeOnce(
+        () => deleteSettlementsId({ path: { id }, body: { confirm: true } }),
+        checkSettlement(id),
+        settlementErrorHint,
       );
       print(body.data, { json: opts.json });
     });

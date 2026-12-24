@@ -172,7 +172,7 @@ ft admin crm events dates <eventId...>
 ft admin crm options
 ft admin crm quota
 ft admin crm preview --filter @filter.json [--sender freeticket|<workspaceId>]
-ft admin crm launch --data @campaign.json [--ignore-window] [--yes]
+ft admin crm launch --data @campaign.json [--ignore-window] [--expect-count N] [--yes]
 ft admin crm test-send --data @message.json [--sender freeticket|<workspaceId>] [--yes]
 ft admin crm suppressions list [--query <email part>] [--scope global|all] [--limit 1-500]
 ft admin crm suppressions add <email>
@@ -195,11 +195,25 @@ search` returns the full email (what the filter's `people` condition takes);
 `batches stop` first show what they are about to touch — `launch` runs the
 audience preview with the same filter and sender (total, how many have email
 or reachable WhatsApp, the estimated days at the daily quota); the others show
-the campaign — and then ask for confirmation. Without a TTY they refuse unless
-you pass `--yes`. The CLI never retries a write on its own: if a `launch`
-times out, check `campaigns list` before launching again (the backend rejects
-the same channel + sender + subject within 10 minutes with
-`DUPLICATE_CAMPAIGN` and prints the existing id).
+the campaign — and then ask for confirmation, naming the server they write to
+(`On admin.appfreeticket.com: Launch to 80 people…`). Without a TTY they refuse
+unless you pass `--yes`.
+
+`launch --yes` also needs `--expect-count N`: how many people you expect the
+audience to reach, by WhatsApp for `WHATSAPP` and the total for `EMAIL`, as
+`preview` counts them. If the launch's own preview gives another number, nothing
+is sent. Without `--yes` the flag is optional, and checked when given. With
+`timing.mode` `single_batch`, N is still the whole audience, not the batch: the
+confirmation shows both, the batch as "at most" the `batchSize` you asked for,
+because the server does not say beforehand how many will really go out.
+
+**An unclear result is never repeated.** The CLI sends each write once. If the
+connection drops, the server fails with an error it does not name, or a 2xx comes
+back without the expected body, it prints `UNKNOWN RESULT`, exits 1 and says
+where to check (for a `launch`, `campaigns list`). Check before running it again:
+the backend only rejects a repeated `launch` with the same channel, sender and
+subject within 10 minutes (`DUPLICATE_CAMPAIGN`, with the existing id). The
+writes of `ft admin settlements` follow the same rule.
 
 Named errors get a next step: `OUTSIDE_SEND_WINDOW` (WhatsApp sends only
 9:00-20:00 Bogotá) prints when the window opens and suggests `--ignore-window` (on `batches next`, and on a
@@ -271,7 +285,8 @@ cities, genre/format codes, plans and WhatsApp templates with `options`.
   `OUTSIDE_SEND_WINDOW`.
 - `timing`: `{ "mode": "now" }` (sends on response), `{ "mode": "scheduled", "at": "<ISO with offset>" }`
   or `batches` (WhatsApp only, daily cap 150 when FreeTicket signs, 200 for an
-  organization). WhatsApp times are moved into the 9:00-20:00 Bogotá window;
+  organization), or `{ "mode": "single_batch", "firstAt": "<ISO with offset>", "batchSize": 50 }`:
+  one batch, and the rest waits for `batches next`. WhatsApp times are moved into the 9:00-20:00 Bogotá window;
   the response's `scheduledAt` is the real one.
 
 ## `ft admin settlements`

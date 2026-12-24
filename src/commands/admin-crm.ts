@@ -1,5 +1,6 @@
 import chalk from "chalk";
 import type { Command } from "commander";
+import { client as adminClient } from "../admin-client/client.gen";
 import {
   deleteCrmSuppressions,
   getCrmCampaigns,
@@ -38,11 +39,12 @@ import { print, resolveColumns, toCsv } from "../lib/output";
  * Every write sends real messages to real customers, so:
  * - each one shows what it is about to touch (audience preview for `launch`,
  *   the campaign for `cancel` / `batches`) and then goes through
- *   `confirmOrExit` — no TTY and no `--yes` is a hard stop;
- * - POSTs are never retried by the CLI. A timeout on `launch` may still have
- *   created the campaign; the backend's DUPLICATE_CAMPAIGN guard (same
- *   channel, sender and subject within 10 minutes) is the safety net, and the
- *   error points at the existing id.
+ *   `confirmWrite` — it names the server, and no TTY and no `--yes` is a hard
+ *   stop. `launch --yes` also needs `--expect-count`;
+ * - each one goes through `writeOnce`: one request, never retried. When the
+ *   answer does not say what happened, the command says so and asks to check
+ *   first. The backend's DUPLICATE_CAMPAIGN guard only covers `launch`, for
+ *   10 minutes.
  */
 
 const CAMPAIGN_COLUMNS = [
@@ -216,6 +218,74 @@ export function crmUnwrap<T>(
   return unwrap(res);
 }
 
+/** The reason of a failed request: `fetch` hides it in `cause`. */
+function requestFailure(err: unknown): string {
+  const { message, cause } = err as Error & { cause?: Error };
+  return cause?.message ? `${message}: ${cause.message}` : message;
+}
+
+/**
+ * Runs one superadmin write, once. If the answer does not say whether the
+ * backend acted (a dropped connection, a 5xx the contract does not name, a 2xx
+ * without the documented body), it says exactly that and exits 1, with `check`
+ * as the way to find out. The generic hints ("retry with backoff") would send a
+ * campaign twice.
+ */
+export async function writeOnce<T extends { data?: unknown }>(
+  call: () => Promise<SdkResult<T>>,
+  check: string,
+  hint: ErrorHint = crmErrorHint,
+): Promise<T> {
+  const unknown = (what: string): never =>
+    fail(
+      `UNKNOWN RESULT: ${what}`,
+      `It may have gone through. The CLI sent it once and did not retry. Do not run it again before checking: ${check}.`,
+    );
+  let res: SdkResult<T>;
+  try {
+    res = await call();
+  } catch (err) {
+    return unknown(`the request did not complete (${requestFailure(err)}).`);
+  }
+  const status = res.response?.status;
+  if (res.data !== undefined)
+    return res.data?.data == null
+      ? unknown(`the server answered ${status} without the expected body.`)
+      : res.data;
+  const err = (res.error as { error?: CrmError } | undefined)?.error;
+  const named = err && hint(err, undefined) !== null;
+  if (!named && (!status || status >= 500 || status === 408))
+    return unknown(
+      `the server answered ${status ?? "nothing"}${err ? ` [${err.code ?? "?"}]: ${err.message ?? "unknown failure"}` : ""}.`,
+    );
+  return crmUnwrap(res, hint);
+}
+
+/**
+ * `confirmOrExit` for a CRM write, naming the server it goes to: a token and
+ * an API URL of different environments are easy to mix up. With `--yes` nobody
+ * is asked, so the same line is left on stderr.
+ */
+async function confirmWrite(
+  question: string,
+  yes: boolean | undefined,
+): Promise<void> {
+  const line = `On ${new URL(adminClient.getConfig().baseUrl ?? "").host}: ${question}`;
+  if (yes) console.error(`${line} (--yes)`);
+  await confirmOrExit(line, yes);
+}
+
+/** `--expect-count <n>`: a whole number of people, or a hard stop. */
+export function parseExpectCount(value: unknown): number | undefined {
+  if (value === undefined) return undefined;
+  const raw = String(value).trim();
+  if (!/^\d+$/.test(raw))
+    fail(`Invalid --expect-count: ${raw}. Use a whole number of people.`);
+  return Number(raw);
+}
+
+const checkCampaign = (id: string) => `\`ft admin crm campaigns get ${id}\``;
+
 /** `--sender freeticket|<workspaceId>` → the contract's `sender`. */
 export function parseSender(value: string): AdminCrmSender {
   const v = value.trim();
@@ -356,11 +426,14 @@ export function registerAdminCrm(admin: Command): void {
     .action(async (id, opts) => {
       configureAdminClient();
       await showCampaign(id);
-      await confirmOrExit(
+      await confirmWrite(
         `Cancel campaign ${id}? It will not be sent`,
         opts.yes,
       );
-      const body = crmUnwrap(await postCrmCampaignsIdCancel({ path: { id } }));
+      const body = await writeOnce(
+        () => postCrmCampaignsIdCancel({ path: { id } }),
+        checkCampaign(id),
+      );
       print(body.data, { json: opts.json });
     });
 
@@ -378,15 +451,17 @@ export function registerAdminCrm(admin: Command): void {
     .action(async (id, opts) => {
       configureAdminClient();
       await showCampaign(id);
-      await confirmOrExit(
+      await confirmWrite(
         `Send the next batch of campaign ${id}${opts.ignoreWindow ? " (ignoring the send window)" : ""}?`,
         opts.yes,
       );
-      const body = crmUnwrap(
-        await postCrmCampaignsIdBatchesNext({
-          path: { id },
-          ...(opts.ignoreWindow ? { body: { ignoreSendWindow: true } } : {}),
-        }),
+      const body = await writeOnce(
+        () =>
+          postCrmCampaignsIdBatchesNext({
+            path: { id },
+            ...(opts.ignoreWindow ? { body: { ignoreSendWindow: true } } : {}),
+          }),
+        checkCampaign(id),
       );
       print(body.data, { json: opts.json });
     });
@@ -401,12 +476,13 @@ export function registerAdminCrm(admin: Command): void {
     .action(async (id, opts) => {
       configureAdminClient();
       await showCampaign(id);
-      await confirmOrExit(
+      await confirmWrite(
         `Stop campaign ${id}? Pending recipients will never be sent (irreversible)`,
         opts.yes,
       );
-      const body = crmUnwrap(
-        await postCrmCampaignsIdBatchesStop({ path: { id } }),
+      const body = await writeOnce(
+        () => postCrmCampaignsIdBatchesStop({ path: { id } }),
+        checkCampaign(id),
       );
       print(body.data, { json: opts.json });
     });
@@ -527,8 +603,9 @@ export function registerAdminCrm(admin: Command): void {
     .option("--json", "raw JSON output")
     .action(async (email, opts) => {
       configureAdminClient();
-      const body = crmUnwrap(
-        await postCrmSuppressions({ body: { email: String(email).trim() } }),
+      const body = await writeOnce(
+        () => postCrmSuppressions({ body: { email: String(email).trim() } }),
+        "`ft admin crm suppressions list`",
       );
       print(body.data, { json: opts.json });
     });
@@ -543,12 +620,13 @@ export function registerAdminCrm(admin: Command): void {
     .action(async (email, opts) => {
       configureAdminClient();
       const value = String(email).trim();
-      await confirmOrExit(
+      await confirmWrite(
         `Remove the unsubscribe of ${value}? Master CRM campaigns will reach them again`,
         opts.yes,
       );
-      const body = crmUnwrap(
-        await deleteCrmSuppressions({ body: { email: value, confirm: true } }),
+      const body = await writeOnce(
+        () => deleteCrmSuppressions({ body: { email: value, confirm: true } }),
+        "`ft admin crm suppressions list`",
       );
       print(body.data, { json: opts.json });
     });
@@ -574,14 +652,16 @@ export function registerAdminCrm(admin: Command): void {
       const input = { ...(raw as Record<string, unknown>) };
       if (opts.sender) input.sender = parseSender(opts.sender);
       const channel = String(input.channel ?? "?");
-      await confirmOrExit(
+      await confirmWrite(
         `Send a [Prueba] of "${String(input.subject ?? "(no subject)")}" by ${channel} to yourself${channel === "WHATSAPP" ? " (uses 1 of the daily WhatsApp quota)" : ""}?`,
         opts.yes,
       );
-      const body = crmUnwrap(
-        await postCrmTestSend({
-          body: { ...input, confirm: true } as AdminCrmTestSendInput,
-        }),
+      const body = await writeOnce(
+        () =>
+          postCrmTestSend({
+            body: { ...input, confirm: true } as AdminCrmTestSendInput,
+          }),
+        "look for the [Prueba] in your own email or WhatsApp",
       );
       print(body.data, { json: opts.json });
     });
@@ -671,10 +751,20 @@ export function registerAdminCrm(admin: Command): void {
       "--ignore-window",
       "WhatsApp with timing.mode now: send even outside the 9:00-20:00 Bogotá window",
     )
-    .option("--yes", "skip confirmation")
+    .option(
+      "--expect-count <n>",
+      "people the audience must reach (by WhatsApp or email, as `preview` counts them); any other number stops the launch. Required with --yes",
+    )
+    .option("--yes", "skip confirmation (needs --expect-count)")
     .option("--json", "raw JSON output")
     .action(async (opts) => {
       configureAdminClient();
+      const expected = parseExpectCount(opts.expectCount);
+      if (opts.yes && expected === undefined)
+        fail(
+          "Refusing: launch --yes needs --expect-count <n>. Nothing was sent.",
+          "Size the audience with `ft admin crm preview` and pass how many people it reaches: by WhatsApp for WHATSAPP, the total for EMAIL.",
+        );
       const input = parseData(opts.data) as AdminCrmLaunchInput;
       // The flag wins over the file, so the confirmation below tells the truth.
       if (opts.ignoreWindow && input && typeof input === "object")
@@ -684,6 +774,12 @@ export function registerAdminCrm(admin: Command): void {
           "--data needs a `filter` (and channel, sender, subject, body, timing).",
           "See the `ft admin crm` section of the README for a campaign.json example.",
         );
+      const timing = input.timing;
+      if (
+        timing?.mode === "single_batch" &&
+        !Number.isInteger(timing.batchSize)
+      )
+        fail("timing.mode single_batch needs `batchSize`. Nothing was sent.");
       // Same filter and sender the launch will use: what you confirm is what
       // the backend resolves.
       const preview = crmUnwrap(
@@ -706,17 +802,33 @@ export function registerAdminCrm(admin: Command): void {
         input.channel === "WHATSAPP"
           ? preview.counts.reachableWhatsapp
           : preview.counts.total;
+      if (expected !== undefined && expected !== reach)
+        fail(
+          `Refusing: the audience reaches ${reach} people and --expect-count says ${expected}. Nothing was sent.`,
+          "The audience changed, or the filter is not the one you sized. Check it with `ft admin crm preview`.",
+        );
+      const channel = input.channel ?? "?";
+      const ignoring = input.ignoreSendWindow
+        ? " (ignoring the send window)"
+        : "";
       const when =
-        input.timing?.mode === "now"
+        timing?.mode === "now"
           ? "right now"
-          : input.timing?.mode === "batches"
+          : timing?.mode === "batches"
             ? "in batches"
             : "on schedule";
-      await confirmOrExit(
-        `Launch to ${reach} people by ${input.channel ?? "?"}, sending ${when}${input.ignoreSendWindow ? " (ignoring the send window)" : ""}?`,
+      await confirmWrite(
+        // The preview does not size the batch, so this is the requested cap,
+        // never a figure worked out here.
+        timing?.mode === "single_batch"
+          ? `Launch ONE batch by ${channel}${ignoring}? At most ${timing.batchSize} people get it, out of ${reach} in total. ${timing.batchSize} is the size you asked for: the server does not say how many will really go out. The rest wait for \`ft admin crm batches next\``
+          : `Launch to ${reach} people by ${channel}, sending ${when}${ignoring}?`,
         opts.yes,
       );
-      const body = crmUnwrap(await postCrmCampaigns({ body: input }));
+      const body = await writeOnce(
+        () => postCrmCampaigns({ body: input }),
+        "`ft admin crm campaigns list`",
+      );
       print(body.data, { json: opts.json });
       if (!opts.json)
         console.error(
