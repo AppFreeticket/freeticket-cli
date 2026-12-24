@@ -28,7 +28,7 @@ import type {
   AdminCrmSender,
   AdminCrmTestSendInput,
 } from "../admin-client/types.gen";
-import { configureAdminClient, fail, unwrap } from "../lib/api";
+import { configureAdminClient, detailLines, fail, unwrap } from "../lib/api";
 import { confirmOrExit, parseData } from "../lib/input";
 import { print, resolveColumns, toCsv } from "../lib/output";
 
@@ -192,8 +192,7 @@ export type ErrorHint = (
 
 /**
  * `unwrap` plus the named errors of a superadmin surface (CRM by default;
- * settlements pass their own `hint`). Formats the envelope itself because
- * `details` is not always a list here (`{ existingId }` on a duplicate).
+ * settlements pass their own `hint`).
  */
 export function crmUnwrap<T>(
   res: SdkResult<T>,
@@ -211,12 +210,7 @@ export function crmUnwrap<T>(
   const lines = [
     `Error ${status ?? ""} [${err.code ?? "?"}]: ${err.message ?? "unknown failure"}`,
   ];
-  if (Array.isArray(err.details)) {
-    for (const d of err.details as { path?: unknown; message?: string }[]) {
-      const path = Array.isArray(d.path) ? d.path.join(".") : (d.path ?? "");
-      lines.push(`  · ${path}: ${d.message ?? ""}`.trimEnd());
-    }
-  }
+  lines.push(...detailLines(err.details));
   const next = hint(err, retryAfterSeconds(res.response));
   if (next) fail(lines.join("\n"), next);
   return unwrap(res);

@@ -95,16 +95,18 @@ ft sales list --status CONFIRMED --json
 | `ft config` · `ft logout` | Show config (masked keys) · remove the pinned/only account (`--account <name>`, `--all`) | — |
 | `ft workspace list` · `use <id\|slug>` · `clear` · `show` | List workspaces of every account, pin one (and its account), unpin, show the current one | VIEWER |
 | `ft workspace create --name <n> --slug <s>` | Create your own workspace; you become its ADMIN (plan quota applies) | — |
+| `ft site get` | Configuration of the workspace's own site, on its own domain | VIEWER |
+| `ft site update --data <json>` | Save it. Shows what changes and asks first (`--yes` in scripts); `config` is replaced whole, so start from `ft site get --json` | ADMIN |
 | `ft events list` · `get <id>` | Workspace events (`--q` `--status` `--with-total`) | VIEWER |
 | `ft events create` · `update <id>` · `delete <id>` | Manage events (`--data <json>`) | ADMIN |
 | `ft events publish <id>` · `cancel <id>` | Publish an event · cancel it and all its dates, keeping sales and tickets (no refunds; `--yes` skips the prompt) | ADMIN |
 | `ft event-dates list` · `create` · `update` · `delete` | Event dates | ADMIN |
 | `ft ticket-types list` · `get <id>` | Ticket types (`--event-date-id`) | VIEWER |
-| `ft ticket-types create` · `update <id>` · `delete <id>` | Manage ticket types (`--data <json>`) | ADMIN |
+| `ft ticket-types create` · `update <id>` · `delete <id>` | Manage ticket types (`--data <json>`). On a seated event the seat map zone decides `capacity` | ADMIN |
 | `ft sales list` · `get <id>` | Sales (filters: `--status` `--channel` `--event` `--event-date` `--reference` `--buyer` `--from` `--to`) | STAFF |
-| `ft sales create` | Create a sale/order — comps & programmatic sales (`--data <json>`) | ADMIN |
+| `ft sales create` | Create a sale/order — comps & programmatic sales (`--data <json>`). A comp is free for the attendee, but the organizer is charged a courtesy fee (`serviceFee` + `iva`) | ADMIN |
 | `ft sales cancel <id>` · `refund <id>` | Cancel / refund a sale (`--data` for the `acknowledge_open_payment` / `acknowledge_manual` flags) | ADMIN |
-| `ft sales tickets <id>` · `attempts <id>` | Tickets/attendees of a sale · its payment attempt history (why it did not go through) | STAFF |
+| `ft sales tickets <id>` · `attempts <id>` | Tickets/attendees of a sale (`voidedAt` = voided) · its payment attempt history (why it did not go through) | STAFF |
 | `ft tickets access <code>` | Read a ticket's access status (no admit) | STAFF |
 | `ft tickets checkin <code>` | Admit a ticket at the door (idempotent) | STAFF |
 | `ft tickets resend <code>` | Resend the ticket's confirmation email (QR) | ADMIN |
@@ -114,13 +116,13 @@ ft sales list --status CONFIRMED --json
 | `ft plans subscribers <id>` | List a plan's subscribers/members | VIEWER |
 | `ft subscriptions cancel <id>` | Cancel a subscription | ADMIN |
 | `ft discounts list` · `create` · `update <id>` · `delete <id>` | Discount codes / coupons (`--event` `--active`; `--data <json>`) | ADMIN |
-| `ft webhooks list` · `create` · `update <id>` · `delete <id>` | Webhook endpoints, HMAC-signed delivery (`--data <json>`) | ADMIN |
+| `ft webhooks list` · `create` · `update <id>` · `delete <id>` | Webhook endpoints (`--data <json>`). Deliveries are paused platform-wide: no event is sent for now | ADMIN |
 | `ft venues list` · `get <id>` | Venues | VIEWER |
 | `ft venues create` · `update <id>` · `delete <id>` | Manage venues (`--data <json>`) | ADMIN |
-| `ft staff list` · `get <id>` · `create` · `set-role <id>` · `delete <id>` | Workspace staff (`--workspace-ids <ids>` lists up to 25 workspaces in one call; `--data <json>`) | ADMIN |
+| `ft staff list` · `get <id>` · `create` · `set-role <id>` · `set-access <id>` · `delete <id>` | Workspace staff. `set-access` REPLACES everything the person can do and asks first (`--workspace-ids <ids>` lists up to 25 workspaces in one call; `--data <json>`) | ADMIN |
 | `ft reports summary` | KPIs (`--period 7d\|30d\|90d\|1y`) | VIEWER |
 | `ft reports by-event` · `timeseries` · `inventory` | Revenue/tickets by event, over time, and capacity/availability | VIEWER |
-| `ft reports export buyers\|attendees\|subscribers\|reconciliation` | Exports as CSV (filters `--event` `--event-date` `--from` `--to` `--status`) | ADMIN |
+| `ft reports export buyers\|attendees\|subscribers\|reconciliation` | Exports as CSV (`ticketKind` in attendees: `paid` or `courtesy`; filters `--event` `--event-date` `--from` `--to` `--status`) | ADMIN |
 | `ft reports reconciliation` · `financials` | CFO reconciliation (Mercado Pago vs sale vs Siigo invoice) · per-function P&L | ADMIN |
 | `ft settlements list` · `get <id>` · `document <id>` | Settlements paid to the organizer (`--kind EVENT\|MEMBERSHIP`, `--event`, `--status`; membership rows carry `period` / `membershipPlan`) · signed download URL for the PDF, 5 min TTL (`--proof <fileName>` for a payment proof) | ADMIN |
 | `ft content-videos list` · `content-posts list\|create` · `content-lives list\|get\|playback-token` | Organization content; `content-posts create --data` publishes a post or article | ADMIN |
@@ -357,7 +359,8 @@ from your machine.
   *stdout*. Use `--all` to auto-paginate every page, or `--raw` to emit the full
   `{ data, page }` envelope (metadata included) as JSON.
 - **Errors:** uniform format `{ error: { code, message, details } }`. The CLI
-  translates `401/403/404/501` into actionable messages and exits with code `1`.
+  prints `details`, adds the next step for that `code` (or for the HTTP status)
+  and exits with code `1`.
 - **Money:** number in the resource currency (`currency`, usually `COP`).
 - **Dates:** ISO 8601 UTC.
 

@@ -62,6 +62,7 @@ import {
   postVenues,
   postWaitlist,
   postWebhooks,
+  putStaffIdAccess,
 } from "./client/sdk.gen";
 import { registerAccount } from "./commands/account";
 import { registerAdmin } from "./commands/admin";
@@ -72,6 +73,7 @@ import { registerEventDates } from "./commands/event-dates";
 import { registerMerch } from "./commands/merch";
 import { registerReports } from "./commands/reports";
 import { registerResource } from "./commands/resource";
+import { registerSite } from "./commands/site";
 import { registerTickets } from "./commands/tickets";
 import { registerWorkspace } from "./commands/workspace";
 import {
@@ -100,6 +102,7 @@ program
 registerAuth(program);
 registerAccount(program);
 registerWorkspace(program);
+registerSite(program);
 
 registerResource(program, {
   name: "events",
@@ -202,6 +205,11 @@ registerResource(program, {
   list: getSales,
   get: getSalesId,
   create: postSales,
+  help: {
+    create: `"comp": true issues complimentary tickets: the attendee pays 0, but the
+organizer IS charged a flat courtesy fee per ticket plus VAT, deducted from
+the settlement. The response has it in serviceFee and iva.`,
+  },
   actions: [
     {
       name: "cancel",
@@ -222,7 +230,8 @@ registerResource(program, {
     },
     {
       name: "tickets",
-      describe: "List the individual tickets/attendees of a sale",
+      describe:
+        "List the individual tickets/attendees of a sale (voidedAt set = voided: it does not open the door)",
       fn: getSalesIdTickets,
     },
     {
@@ -267,6 +276,9 @@ registerResource(program, {
   ],
 });
 
+const CAPACITY_HELP = `capacity: on a seated event the seat map zone decides. Use its number of
+seats; saving the event in the dashboard recalculates it from the map.`;
+
 registerResource(program, {
   name: "ticket-types",
   describe: "Ticket types",
@@ -276,6 +288,7 @@ registerResource(program, {
   update: patchTicketTypesId,
   del: deleteTicketTypesId,
   columns: ["id", "name", "price", "currency", "capacity"],
+  help: { create: CAPACITY_HELP, update: CAPACITY_HELP },
   listFlags: [
     {
       flag: "--event-date-id <id>",
@@ -321,15 +334,24 @@ registerResource(program, {
   ],
 });
 
+const WEBHOOKS_PAUSED = `Deliveries are paused platform-wide: webhooks can be registered, listed and
+edited, but no event is sent. Poll \`ft sales list\` instead.`;
+
 registerResource(program, {
   name: "webhooks",
-  describe: "Webhook endpoints (HMAC-signed event delivery)",
+  describe:
+    "Webhook endpoints. Deliveries are PAUSED platform-wide: no event is sent for now",
   list: getWebhooks,
   create: postWebhooks,
   // PATCH keeps the signingSecret; delete + create would rotate it.
   update: patchWebhooksId,
   del: deleteWebhooksId,
   columns: ["id", "url", "events", "active", "createdAt"],
+  help: {
+    list: WEBHOOKS_PAUSED,
+    create: WEBHOOKS_PAUSED,
+    update: WEBHOOKS_PAUSED,
+  },
 });
 
 registerResource(program, {
@@ -370,6 +392,30 @@ registerResource(program, {
       describe: 'Change a staff member\'s role (--data \'{"role":"..."}\')',
       fn: patchStaffIdRole,
       body: true,
+      // SUPER_ADMIN is a platform role, not a staff role: not listed.
+      help: "role: ADMIN | STAFF | VIEWER | MINCULTURA | MERCH_MANAGER",
+    },
+    {
+      name: "set-access",
+      describe:
+        "REPLACE everything a staff member can do in the workspace (--data <json>)",
+      fn: putStaffIdAccess,
+      body: true,
+      confirm: true,
+      question: (id) =>
+        `Replace ALL the access of staff member ${id}? Whatever --data leaves out is removed, and the CLI cannot show what they have now (see it in the dashboard).`,
+      help: `Whatever the body leaves out is REMOVED. The API does not return the current
+access, so read it in the dashboard first and send everything that must stay.
+
+accessType: admin | validador | personalizado | lectura
+sections: inicio | eventos | validar | ventas | membresias | contenido | productos | pagina_web | comunicacion | informes | liquidaciones | tienda | perfil
+
+sections is for "personalizado"; validatorEventIds limits which events they
+validate (empty = all), viewerEventIds is for "lectura", and expiresAt is
+YYYY-MM-DD or null (permanent).
+
+Example:
+  ft staff set-access <id> --data '{"accessType":"personalizado","sections":["eventos","ventas"]}'`,
     },
   ],
   columns: ["id", "name", "email", "role", "workspaceName"],

@@ -34,6 +34,10 @@ interface ActionSpec {
   body?: boolean;
   /** Destructive: ask before running, `--yes` skips it (same gate as delete). */
   confirm?: boolean;
+  /** Replaces the default confirmation question. */
+  question?: (id: string) => string;
+  /** Extra text at the end of the command's --help. */
+  help?: string;
 }
 
 interface ResourceSpec {
@@ -55,6 +59,8 @@ interface ResourceSpec {
   columns?: string[];
   /** Extra list flags -> query entries. Example: status, eventDateId. */
   listFlags?: { flag: string; describe: string; query: string }[];
+  /** Extra text at the end of a command's --help. */
+  help?: Partial<Record<"list" | "create" | "update", string>>;
   /** Commands that don't fit the CRUD shape (extra args, non-JSON responses). */
   extend?: (root: Command) => void;
 }
@@ -315,15 +321,24 @@ export function registerResource(program: Command, spec: ResourceSpec): void {
       cmd.option("--data <json>", "JSON body (inline or @file.json)");
     }
     if (action.confirm) cmd.option("--yes", "skip confirmation");
+    if (action.help) cmd.addHelpText("after", `\n${action.help}`);
     cmd.action(async (id, opts) => {
       if (action.confirm)
-        await confirmOrExit(`${action.name} ${singular} ${id}?`, opts.yes);
+        await confirmOrExit(
+          action.question?.(id) ?? `${action.name} ${singular} ${id}?`,
+          opts.yes,
+        );
       configureClient(opts.workspace);
       const payload: Record<string, unknown> = { path: { id } };
       if (action.body && opts.data) payload.body = parseData(opts.data);
       const body = unwrap(await action.fn(payload));
       print(body?.data ?? body ?? { ok: true, id }, { json: opts.json });
     });
+  }
+
+  for (const cmd of root.commands) {
+    const text = spec.help?.[cmd.name() as "list" | "create" | "update"];
+    if (text) cmd.addHelpText("after", `\n${text}`);
   }
 
   spec.extend?.(root);
