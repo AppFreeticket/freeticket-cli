@@ -81,6 +81,7 @@ import {
   unwrap,
 } from "./lib/api";
 import { banner } from "./lib/banner";
+import { setCommand } from "./lib/client-headers";
 import { parseData } from "./lib/input";
 import { print } from "./lib/output";
 
@@ -496,4 +497,6 @@ function addAccountOption(cmd: Command): void {
 addAccountOption(program);
 program.hook("preAction", (_program, action) => {
   setAccountFlag(action.opts().account);
+  // X-FT-Command: the command path only ("events list"), never its arguments.
+  setCommand(action);
 });

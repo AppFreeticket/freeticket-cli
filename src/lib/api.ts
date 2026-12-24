@@ -1,7 +1,12 @@
 import { client as adminClient } from "../admin-client/client.gen";
 import { client } from "../client/client.gen";
 import { getMe } from "../client/sdk.gen";
+import { clientHeaders, withClientHeaders } from "./client-headers";
 import { effectiveAccounts, loadConfig, type ResolvedAccount } from "./config";
+
+// Every generated-client call says it comes from the CLI (X-FT-* headers).
+withClientHeaders(client);
+withClientHeaders(adminClient);
 
 /**
  * `--account <name>` of the command being run. Set once by a preAction hook in
@@ -119,7 +124,10 @@ export async function signedDownload(
   const cfg = client.getConfig();
   const res = await fetch(`${cfg.baseUrl}${path}`, {
     redirect: "manual",
-    headers: cfg.headers as Record<string, string>,
+    headers: {
+      ...clientHeaders(),
+      ...(cfg.headers as Record<string, string>),
+    },
   });
   const url = res.headers.get("location");
   if (!url)
