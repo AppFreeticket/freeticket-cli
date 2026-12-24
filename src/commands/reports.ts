@@ -263,7 +263,11 @@ export function registerReports(program: Command): void {
   // buyers = one row per sale, attendees = one row per ticket; both filterable.
   for (const [name, fn, label] of [
     ["buyers", getReportsExportsBuyers, "buyers (one row per sale)"],
-    ["attendees", getReportsExportsAttendees, "attendees (one row per ticket)"],
+    [
+      "attendees",
+      getReportsExportsAttendees,
+      "attendees (one row per ticket; ticketKind tells paid from courtesy, voided ones are left out)",
+    ],
     // The two responses differ in row shape since the contract typed them
     // (1.19); printExport only needs rows, so they share one signature here.
   ] as [string, typeof getReportsExportsBuyers, string][]) {

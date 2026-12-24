@@ -135,8 +135,27 @@ export async function signedDownload(
 type ApiError = {
   code?: string;
   message?: string;
-  details?: { path?: string; message?: string }[];
+  details?: unknown;
 };
+
+/**
+ * `error.details` as printable lines. A 422 carries a list of field errors;
+ * other codes carry an object (`{ signableFrom }`, `{ zones: [...] }`) or a
+ * list of something else (`[{ variantId, requested, available }]`).
+ */
+export function detailLines(details: unknown): string[] {
+  if (details === null || details === undefined) return [];
+  if (typeof details !== "object") return [`  · ${details}`];
+  if (Array.isArray(details))
+    return details.map((d) => {
+      if (typeof d?.message !== "string") return `  · ${JSON.stringify(d)}`;
+      const path = Array.isArray(d.path) ? d.path.join(".") : (d.path ?? "");
+      return `  · ${path}: ${d.message}`;
+    });
+  return Object.entries(details).map(
+    ([k, v]) => `  · ${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`,
+  );
+}
 
 /**
  * Unwraps the generated client response: returns `data` or aborts with a
@@ -154,11 +173,11 @@ export function unwrap<T>(res: {
     const lines = [
       `Error ${status ?? ""} [${err.code ?? "?"}]: ${err.message ?? "unknown failure"}`.trim(),
     ];
-    // `details` is a list of field errors on a 422, but an object elsewhere
-    // (e.g. `{ existingId }` on a duplicate): only the list is printable.
-    for (const d of Array.isArray(err.details) ? err.details : [])
-      lines.push(`  · ${d.path ?? ""}: ${d.message ?? ""}`.trimEnd());
-    fail(lines.join("\n"), hintFor(status));
+    lines.push(...detailLines(err.details));
+    fail(
+      lines.join("\n"),
+      hintFor(status, err.code, res.response?.headers?.get("retry-after")),
+    );
   }
   fail(
     `The API responded with ${status ?? "an error"} without a readable body.`,
@@ -181,13 +200,55 @@ export function describeError(res: {
 }
 
 /**
- * One line telling the caller what to do next. The split that matters is
- * retryable vs not: an agent burning a tool budget needs to tell "wait and try
- * again" apart from "this will never work", and today it can only infer that
- * from the status. A `retryable` flag in the error envelope would be better
- * (AppFreeticket/free-admin#677); until then this is the honest approximation.
+ * Next step for the errors the contract names. The status alone misleads here:
+ * a 401 `WORKSPACE_DELETED` is not fixed by logging in again, and a 403 can be
+ * the role, the key, the section or an expired access.
  */
-function hintFor(status?: number): string | undefined {
+const CODE_HINTS: Record<string, string> = {
+  WORKSPACE_DELETED:
+    "That workspace was deleted. See the ones you still have with `ft workspace list`, then `ft workspace use <slug>` or `ft workspace clear`.",
+  READ_ONLY_KEY:
+    "This credential can only read. Log in with write access (`ft login`) or use a key with scope `write`.",
+  SECTION_FORBIDDEN:
+    "Your access to this workspace does not include this section. Ask an administrator for it.",
+  ACCESS_EXPIRED:
+    "Your access to this workspace has expired. Ask an administrator to renew it.",
+  EVENT_SCOPE_FORBIDDEN:
+    "This key is limited to specific events and this is outside them. Use another key.",
+  IDENTITY_VERIFICATION_REQUIRED:
+    "Paid tickets need the workspace's identity verification approved. Complete it in the dashboard, then check the event before repeating this.",
+  SEAT_MAP_CATEGORIES_UNCOVERED:
+    "Create a ticket type for each zone listed above, or block its seats, then retry.",
+  SEATSIO_INVALID:
+    "Every seated date needs its ticket types mapped to categories of its seat map. Fix the mapping and retry.",
+  SEAT_NOT_AVAILABLE:
+    "Another sale took that seat and nothing was created. Choose other seats.",
+  MANUAL_REFUND_REQUIRED:
+    "Nothing was refunded. Return the money by hand first, then repeat with `acknowledge_manual` and the items listed above.",
+  TICKET_VOIDED:
+    "The organizer voided this ticket: it does not open the door, and that cannot be undone. Do not retry.",
+  SELF_ACCESS: "Nobody can change their own access. Ask another administrator.",
+  ALREADY_HAS_ACCESS:
+    "This user already belongs to a workspace. Ask an administrator of the other one to add them there instead.",
+  SLUG_TAKEN: "That slug is already in use. Choose another one.",
+  INVALID_CURSOR:
+    "That cursor is not valid here. Start again without --cursor.",
+  IDEMPOTENCY_KEY_REUSED:
+    "That Idempotency-Key was already used for a different request. Use a new key only if you mean a new operation.",
+};
+
+/**
+ * One line telling the caller what to do next: by `error.code` when it has its
+ * own answer, else by status. The split that matters is retryable vs not: an
+ * agent burning a tool budget needs to tell "wait and try again" apart from
+ * "this will never work".
+ */
+export function hintFor(
+  status?: number,
+  code?: string,
+  retryAfter?: string | null,
+): string | undefined {
+  if (code && Object.hasOwn(CODE_HINTS, code)) return CODE_HINTS[code];
   switch (status) {
     case 401:
       return "Your session is invalid, revoked, or expired. Run `ft login`.";
@@ -195,10 +256,12 @@ function hintFor(status?: number): string | undefined {
       return "Your role or workspace does not allow this action.";
     case 404:
       return "The resource does not exist or belongs to another workspace.";
+    case 409:
+      return "The current state does not allow this. Read the resource again before repeating it.";
     case 422:
-      return "Validation failed. Fix the fields listed above and retry.";
+      return "Validation failed. Fix what is described above and retry.";
     case 429:
-      return "Rate limit reached. Wait and retry with backoff - this one is worth retrying.";
+      return `Rate limit reached. Wait${retryAfter ? ` ${retryAfter}s` : ""} and retry with backoff - this one is worth retrying.`;
     case 500:
       return "Server error. Retry once; if it persists, report it.";
     case 501:

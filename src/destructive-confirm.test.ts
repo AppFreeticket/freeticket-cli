@@ -16,6 +16,7 @@ import {
 const sdk = vi.hoisted(() => ({
   postEventsIdCancel: vi.fn(),
   deleteStaffId: vi.fn(),
+  putStaffIdAccess: vi.fn(),
   deleteWorkspacesId: vi.fn(),
   // CRM writes, plus the reads they show before confirming.
   postCrmCampaigns: vi.fn(),
@@ -69,6 +70,7 @@ vi.mock("./client/sdk.gen", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./client/sdk.gen")>()),
   postEventsIdCancel: sdk.postEventsIdCancel,
   deleteStaffId: sdk.deleteStaffId,
+  putStaffIdAccess: sdk.putStaffIdAccess,
 }));
 
 vi.mock("./admin-client/sdk.gen", async (importOriginal) => ({
@@ -121,6 +123,10 @@ describe("destructive commands refuse without a TTY and without --yes", () => {
   it.each([
     [["events", "cancel", "evt_1"], sdk.postEventsIdCancel],
     [["staff", "delete", "stf_1"], sdk.deleteStaffId],
+    [
+      ["staff", "set-access", "stf_1", "--data", '{"accessType":"lectura"}'],
+      sdk.putStaffIdAccess,
+    ],
     [["admin", "workspaces", "delete", "ws_1"], sdk.deleteWorkspacesId],
   ])("ft %j exits 1 and never calls the SDK", async (args, fn) => {
     await expect(
