@@ -17,6 +17,9 @@ Events, sales, tickets, memberships, venues, staff, and reports — one command 
 [![CI](https://github.com/AppFreeticket/freeticket-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/AppFreeticket/freeticket-cli/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT-07C2BA.svg)](./LICENSE)
 [![node](https://img.shields.io/badge/node-%E2%89%A520-07C2BA.svg)](#requirements)
+[![docs](https://img.shields.io/badge/docs-docs.appfreeticket.com-FFD500.svg)](https://docs.appfreeticket.com/cli)
+
+**[Documentation](https://docs.appfreeticket.com/cli)** · [Command reference](https://docs.appfreeticket.com/cli/commands) · [Ticketing API](https://docs.appfreeticket.com/guides)
 
 </div>
 
