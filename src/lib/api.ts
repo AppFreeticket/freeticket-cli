@@ -239,7 +239,7 @@ const CODE_HINTS: Record<string, string> = {
   ACCESS_CHANGED:
     "Someone changed this access after you read it and nothing was written. Read it again with `ft staff get-access <id>` and repeat with the new `revision`.",
   INVALID_SOCIAL_URL:
-    "Send a handle (`boom`, `@boom`) or a URL of that same network.",
+    "Send a handle (`boom`, `@boom`) or a URL of that same network. Spotify has no handles: send the artist URL or id.",
   ALREADY_HAS_ACCESS:
     "This user already belongs to a workspace. Ask an administrator of the other one to add them there instead.",
   SLUG_TAKEN: "That slug is already in use. Choose another one.",

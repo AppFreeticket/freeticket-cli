@@ -52,7 +52,7 @@ export const settlementErrorHint: ErrorHint = (err, retryAfter) => {
     case "AMOUNT_MISMATCH":
       return "The recalculated balance does not match the settlement amount, so nothing was written. Generate the settlement from scratch (delete + create).";
     case "INVALID_STATE":
-      return "The settlement is not in the state this step needs (e.g. send needs GENERATED, mark-paid and regenerate need AWAITING_PAYMENT, and a PAID one cannot be deleted). Check it with `ft admin settlements get <id>`.";
+      return "The settlement is not in the state this step needs (e.g. send needs GENERATED, mark-paid and regenerate need AWAITING_PAYMENT, and a PAID one cannot be deleted). If it is in GENERATED and send still fails, its sales changed after it was generated: recalculate it. Check it with `ft admin settlements get <id>`.";
     case "CONFIRMATION_REQUIRED":
       return "The backend wants `confirm: true`. The CLI adds it after you answer yes or pass --yes.";
     case "STORAGE_UNAVAILABLE":

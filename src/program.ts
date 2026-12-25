@@ -332,9 +332,10 @@ registerResource(program, {
   del: deleteDiscountsId,
   columns: ["id", "code", "type", "value", "active", "uses", "maxUses"],
   help: {
-    create: `Limit a code to eventIds, eventDateIds or ticketTypeIds (leave them out for the
-whole workspace; do not mix eventId with eventIds). maxUsesPerCustomer caps the
-purchases per person; untilEventStart stops the code when the date starts.
+    create: `Limit a code with eventIds (leave it out for the whole workspace; do not mix it
+with eventId). eventDateIds and ticketTypeIds narrow those events: they need the
+event too, and at least one for each event or date chosen. maxUsesPerCustomer
+caps the purchases per person; untilEventStart stops the code when the date starts.
 A PERCENT value goes from 1 to 100, and endsAt must be later than startsAt.
 
 Example:
@@ -417,6 +418,8 @@ registerResource(program, {
       describe:
         "What a staff member can do in the workspace, with the `revision` that set-access takes",
       fn: getStaffIdAccess,
+      help: `"accessType": null means no accessType describes this access: sending any of
+them with set-access changes what the person can do.`,
     },
     {
       name: "set-access",
@@ -430,6 +433,9 @@ registerResource(program, {
       help: `Whatever the body leaves out is REMOVED. Read the current access first with
 \`ft staff get-access <id>\`, send everything that must stay and add its
 revision: if someone changed the access in between, nothing is written.
+
+Leaving a field out can also give MORE access: without validatorEventIds they
+validate every event, and without expiresAt the access becomes permanent.
 
 accessType: admin | validador | personalizado | lectura
 sections: inicio | eventos | validar | ventas | membresias | contenido | productos | pagina_web | comunicacion | informes | liquidaciones | tienda | perfil
