@@ -30,6 +30,7 @@ import {
   getSettlementsId,
   getStaff,
   getStaffId,
+  getStaffIdAccess,
   getTicketTypes,
   getTicketTypesId,
   getVenues,
@@ -276,8 +277,10 @@ the settlement. The response has it in serviceFee and iva.`,
   ],
 });
 
-const CAPACITY_HELP = `capacity: on a seated event the seat map zone decides. Use its number of
-seats; saving the event in the dashboard recalculates it from the map.`;
+const CAPACITY_HELP = `capacity: on a seated event, assigning a new seatsioCategoryKey with nothing
+sold limits it to the seats of that zone: a smaller number is kept, a larger or
+missing one becomes the number of seats. If the seat map cannot be read,
+capacity stays as sent and warnings[] carries SEAT_MAP_UNREADABLE.`;
 
 registerResource(program, {
   name: "ticket-types",
@@ -298,6 +301,9 @@ registerResource(program, {
   ],
 });
 
+const PLAN_BENEFITS_HELP = `Turning on benefitDiscount needs benefitDiscountPct (1-100), and turning on
+benefitFreeTicket needs benefitFreeTicketQty (1-50).`;
+
 registerResource(program, {
   name: "plans",
   describe: "Membership plans",
@@ -314,6 +320,7 @@ registerResource(program, {
     },
   ],
   columns: ["id", "name", "price", "currency", "billingCycle"],
+  help: { create: PLAN_BENEFITS_HELP, update: PLAN_BENEFITS_HELP },
 });
 
 registerResource(program, {
@@ -324,6 +331,17 @@ registerResource(program, {
   update: patchDiscountsId,
   del: deleteDiscountsId,
   columns: ["id", "code", "type", "value", "active", "uses", "maxUses"],
+  help: {
+    create: `Limit a code to eventIds, eventDateIds or ticketTypeIds (leave them out for the
+whole workspace; do not mix eventId with eventIds). maxUsesPerCustomer caps the
+purchases per person; untilEventStart stops the code when the date starts.
+A PERCENT value goes from 1 to 100, and endsAt must be later than startsAt.
+
+Example:
+  ft discounts create --data '{"code":"VIP20","type":"PERCENT","value":20,"eventIds":["<id>"],"maxUsesPerCustomer":1}'`,
+    update: `The events, dates and ticket types of a code cannot be changed here.
+maxUsesPerCustomer (null = no cap) and untilEventStart can.`,
+  },
   listFlags: [
     { flag: "--event <id>", describe: "filter by event", query: "event" },
     {
@@ -392,8 +410,13 @@ registerResource(program, {
       describe: 'Change a staff member\'s role (--data \'{"role":"..."}\')',
       fn: patchStaffIdRole,
       body: true,
-      // SUPER_ADMIN is a platform role, not a staff role: not listed.
-      help: "role: ADMIN | STAFF | VIEWER | MINCULTURA | MERCH_MANAGER",
+      help: "role: ADMIN | STAFF | VIEWER | MERCH_MANAGER",
+    },
+    {
+      name: "get-access",
+      describe:
+        "What a staff member can do in the workspace, with the `revision` that set-access takes",
+      fn: getStaffIdAccess,
     },
     {
       name: "set-access",
@@ -403,9 +426,10 @@ registerResource(program, {
       body: true,
       confirm: true,
       question: (id) =>
-        `Replace ALL the access of staff member ${id}? Whatever --data leaves out is removed, and the CLI cannot show what they have now (see it in the dashboard).`,
-      help: `Whatever the body leaves out is REMOVED. The API does not return the current
-access, so read it in the dashboard first and send everything that must stay.
+        `Replace ALL the access of staff member ${id}? Whatever --data leaves out is removed (see what they have with \`ft staff get-access ${id}\`).`,
+      help: `Whatever the body leaves out is REMOVED. Read the current access first with
+\`ft staff get-access <id>\`, send everything that must stay and add its
+revision: if someone changed the access in between, nothing is written.
 
 accessType: admin | validador | personalizado | lectura
 sections: inicio | eventos | validar | ventas | membresias | contenido | productos | pagina_web | comunicacion | informes | liquidaciones | tienda | perfil
@@ -415,7 +439,7 @@ validate (empty = all), viewerEventIds is for "lectura", and expiresAt is
 YYYY-MM-DD or null (permanent).
 
 Example:
-  ft staff set-access <id> --data '{"accessType":"personalizado","sections":["eventos","ventas"]}'`,
+  ft staff set-access <id> --data '{"accessType":"personalizado","sections":["eventos","ventas"],"revision":"<from get-access>"}'`,
     },
   ],
   columns: ["id", "name", "email", "role", "workspaceName"],

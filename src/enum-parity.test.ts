@@ -49,10 +49,7 @@ const SOURCES: Record<string, Source> = {
 };
 
 /** Contract values the CLI leaves out on purpose. */
-const OMITTED: Record<string, string[]> = {
-  // Platform role, not a staff role.
-  "staff set-role role": ["SUPER_ADMIN"],
-};
+const OMITTED: Record<string, string[]> = {};
 
 // biome-ignore lint/suspicious/noExplicitAny: raw OpenAPI
 type Json = any;

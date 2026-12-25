@@ -282,6 +282,17 @@ describe("ft admin settlements commands", () => {
     });
   });
 
+  it("delete --reason goes in the body", async () => {
+    sdk.deleteSettlementsId.mockResolvedValue(
+      ok({ id: "stl_1", deleted: true }),
+    );
+    await run("delete", "stl_1", "--reason", "Duplicada", "--yes", "--json");
+    expect(sdk.deleteSettlementsId).toHaveBeenCalledWith({
+      path: { id: "stl_1" },
+      body: { confirm: true, reason: "Duplicada" },
+    });
+  });
+
   it("mark-paid uploads each --proof to the settlement's org, then confirms", async () => {
     sdk.postSettlementsFiles.mockResolvedValue(
       ok({

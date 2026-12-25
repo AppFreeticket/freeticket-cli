@@ -119,7 +119,7 @@ ft sales list --status CONFIRMED --json
 | `ft webhooks list` · `create` · `update <id>` · `delete <id>` | Webhook endpoints (`--data <json>`). Deliveries are paused platform-wide: no event is sent for now | ADMIN |
 | `ft venues list` · `get <id>` | Venues | VIEWER |
 | `ft venues create` · `update <id>` · `delete <id>` | Manage venues (`--data <json>`) | ADMIN |
-| `ft staff list` · `get <id>` · `create` · `set-role <id>` · `set-access <id>` · `delete <id>` | Workspace staff. `set-access` REPLACES everything the person can do and asks first (`--workspace-ids <ids>` lists up to 25 workspaces in one call; `--data <json>`) | ADMIN |
+| `ft staff list` · `get <id>` · `create` · `set-role <id>` · `get-access <id>` · `set-access <id>` · `delete <id>` | Workspace staff. `set-access` REPLACES everything the person can do and asks first: read it with `get-access` and send its `revision` back (`--workspace-ids <ids>` lists up to 25 workspaces in one call; `--data <json>`) | ADMIN |
 | `ft reports summary` | KPIs (`--period 7d\|30d\|90d\|1y`) | VIEWER |
 | `ft reports by-event` · `timeseries` · `inventory` | Revenue/tickets by event, over time, and capacity/availability | VIEWER |
 | `ft reports export buyers\|attendees\|subscribers\|reconciliation` | Exports as CSV (`ticketKind` in attendees: `paid` or `courtesy`; filters `--event` `--event-date` `--from` `--to` `--status`) | ADMIN |
@@ -280,7 +280,7 @@ cities, genre/format codes, plans and WhatsApp templates with `options`.
 ## `ft admin settlements`
 
 Settlements of every organization for the internal team, against
-`/api/admin/settlements` (admin contract 1.9). Same SUPER_ADMIN credential as
+`/api/admin/settlements` (admin contract 1.12). Same SUPER_ADMIN credential as
 `ft admin crm`. `list` shows EVENT settlements only, like the panel.
 
 ```bash
@@ -293,7 +293,7 @@ ft admin settlements regenerate <id> [--commission-rate 2.9916] [--fixed-fee 500
 ft admin settlements attach <id> --pdf <file> [--amount N] [--yes]   # legacy DRAFT → GENERATED
 ft admin settlements send <id> [--yes]                               # GENERATED → SENT, emails the organizer
 ft admin settlements mark-paid <id> --proof a.pdf --proof b.pdf [--yes]  # AWAITING_PAYMENT → PAID
-ft admin settlements delete <id> [--yes]
+ft admin settlements delete <id> [--reason "…"] [--yes]             # never a PAID one
 ```
 
 `get` and `list` cover event settlements only; a membership settlement id
