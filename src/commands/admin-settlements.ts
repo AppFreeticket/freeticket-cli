@@ -52,7 +52,7 @@ export const settlementErrorHint: ErrorHint = (err, retryAfter) => {
     case "AMOUNT_MISMATCH":
       return "The recalculated balance does not match the settlement amount, so nothing was written. Generate the settlement from scratch (delete + create).";
     case "INVALID_STATE":
-      return "The settlement is not in the state this step needs (e.g. send needs GENERATED, mark-paid and regenerate need AWAITING_PAYMENT). Check it with `ft admin settlements get <id>`.";
+      return "The settlement is not in the state this step needs (e.g. send needs GENERATED, mark-paid and regenerate need AWAITING_PAYMENT, and a PAID one cannot be deleted). If it is in GENERATED and send still fails, its sales changed after it was generated: recalculate it. Check it with `ft admin settlements get <id>`.";
     case "CONFIRMATION_REQUIRED":
       return "The backend wants `confirm: true`. The CLI adds it after you answer yes or pass --yes.";
     case "STORAGE_UNAVAILABLE":
@@ -226,11 +226,11 @@ export function registerAdminSettlementWrites(root: Command): void {
     )
     .option(
       "--commission-rate <pct>",
-      "gateway commission in PERCENT before VAT (e.g. 2.9916)",
+      "gateway commission in PERCENT before VAT (default: the one saved in the settlement)",
     )
     .option(
       "--fixed-fee <cop>",
-      "fixed fee per transaction, COP before VAT (e.g. 500)",
+      "fixed fee per transaction, COP before VAT (default: the one saved in the settlement)",
     )
     .option("--yes", "skip confirmation")
     .option("--json", "raw JSON output")
@@ -297,7 +297,7 @@ export function registerAdminSettlementWrites(root: Command): void {
   root
     .command("send <id>")
     .description(
-      "GENERATED → SENT: the organizer sees it, can split the payment and gets an email",
+      "GENERATED → SENT: the organizer sees it, can split the payment and gets an email (amount 0 or less goes straight to PAID)",
     )
     .option("--yes", "skip confirmation")
     .option("--json", "raw JSON output")
@@ -361,8 +361,9 @@ export function registerAdminSettlementWrites(root: Command): void {
   root
     .command("delete <id>")
     .description(
-      "Delete a settlement (irreversible; membership ones only in DRAFT/GENERATED)",
+      "Delete a settlement (irreversible; never a PAID one, membership ones only in DRAFT/GENERATED)",
     )
+    .option("--reason <text>", "why, kept in the audit log (3-500 characters)")
     .option("--yes", "skip confirmation")
     .option("--json", "raw JSON output")
     .action(async (id, opts) => {
@@ -373,7 +374,13 @@ export function registerAdminSettlementWrites(root: Command): void {
         opts.yes,
       );
       const body = unwrapS(
-        await deleteSettlementsId({ path: { id }, body: { confirm: true } }),
+        await deleteSettlementsId({
+          path: { id },
+          body: {
+            confirm: true,
+            ...(opts.reason !== undefined ? { reason: opts.reason } : {}),
+          },
+        }),
       );
       print(body.data, { json: opts.json });
     });
