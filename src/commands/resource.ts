@@ -129,8 +129,7 @@ export function registerResource(program: Command, spec: ResourceSpec): void {
           configureClient(ws.id, ws.account);
           let cursor: string | undefined;
           let page:
-            | { nextCursor?: string | null; hasMore?: boolean }
-            | undefined;
+            { nextCursor?: string | null; hasMore?: boolean } | undefined;
           do {
             const res = await list({ query: { ...query, limit, cursor } });
             if (res.error !== undefined) {
