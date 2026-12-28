@@ -25,14 +25,14 @@ a `file:line`.
 5. **Config and secrets.** The API key is never logged, and never printed
    unmasked. The config file is written with mode `0600`.
 6. **Strict TS.** No `any` except at the generated SDK's boundary (with a
-   justified `biome-ignore`). `noUncheckedIndexedAccess` respected.
+   justified `eslint-disable-next-line`). `noUncheckedIndexedAccess` respected.
 7. **Language.** Everything user-visible in this repo is English — command
    descriptions, `--help`, error messages, hints. Spanish text in a new command
    is a finding.
 
 ## How to work
 
-- Run `pnpm typecheck`, `pnpm lint` and `pnpm test`; report what fails.
+- Run `pnpm typecheck`, `pnpm lint`, `pnpm format:check` and `pnpm test`; report what fails.
 - Read the whole diff before forming an opinion. Do not invent problems: if it
   is fine, say so.
 - Output format: `severity · file:line · problem · fix`.

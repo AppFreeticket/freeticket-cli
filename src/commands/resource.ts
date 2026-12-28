@@ -1,4 +1,4 @@
-// biome-ignore-all lint/suspicious/noExplicitAny: generated SDK boundary — signatures vary by resource.
+/* eslint-disable @typescript-eslint/no-explicit-any -- generated SDK boundary — signatures vary by resource. */
 import chalk from "chalk";
 import type { Command } from "commander";
 import {

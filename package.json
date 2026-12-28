@@ -37,11 +37,12 @@
     "generate": "openapi-ts && openapi-ts -f openapi-ts.admin.config.ts && tsx scripts/gen-routes.ts",
     "sync-openapi": "tsx scripts/sync-openapi.ts",
     "sync-openapi:admin": "FT_OPENAPI_URL=${FT_ADMIN_OPENAPI_URL:-https://admin.appfreeticket.com/api/admin/openapi.json} FT_OPENAPI_OUT=admin-openapi.json tsx scripts/sync-openapi.ts",
-    "lint": "biome check .",
-    "format": "biome check --write .",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "typecheck": "tsc --noEmit",
+    "lint": "bun lint",
+    "format": "bun fmt",
+    "format:check": "bun fmt --check",
+    "test": "bun test --parallel=5",
+    "test:watch": "bun test --watch --isolate",
+    "typecheck": "bun check",
     "changeset": "changeset",
     "prepublishOnly": "pnpm build"
   },
@@ -52,13 +53,13 @@
     "commander": "^14.0.3"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.10",
     "@changesets/cli": "^3.1.0",
     "@hey-api/openapi-ts": "^0.64.15",
     "@types/node": "^22.20.7",
+    "bun": "1.5.0",
+    "bun-types": "1.5.0",
     "tsup": "^9.0.0",
     "tsx": "^4.23.15",
-    "typescript": "^6.0.3",
-    "vitest": "^5.1.2"
+    "typescript": "^6.0.3"
   }
 }
