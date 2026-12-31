@@ -370,8 +370,10 @@ from your machine.
 pnpm install
 pnpm generate     # generates src/client/ from openapi.json
 pnpm build        # bundles dist/ with tsup
-pnpm test         # vitest
-pnpm lint         # biome
+pnpm test         # bun test
+pnpm lint         # bun lint
+pnpm format       # bun fmt
+pnpm typecheck    # bun check
 ```
 
 ### Releases

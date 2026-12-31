@@ -51,7 +51,7 @@ const SOURCES: Record<string, Source> = {
 /** Contract values the CLI leaves out on purpose. */
 const OMITTED: Record<string, string[]> = {};
 
-// biome-ignore lint/suspicious/noExplicitAny: raw OpenAPI
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw OpenAPI
 type Json = any;
 
 const LIST = String.raw`[\w-]+(?: \| [\w-]+)+`;

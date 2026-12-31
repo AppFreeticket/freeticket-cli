@@ -351,11 +351,7 @@ export interface MerchDeps {
 }
 
 export type MerchStep =
-  | "create"
-  | "upload-url"
-  | "upload"
-  | "set-images"
-  | "publish";
+  "create" | "upload-url" | "upload" | "set-images" | "publish";
 
 /** A product that did not finish: which step, and its id if it exists. */
 export class MerchStepError extends Error {

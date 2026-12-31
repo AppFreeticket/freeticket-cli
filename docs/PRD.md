@@ -117,7 +117,7 @@ Details in the [README](../README.md).
 
 ## 9. Release and operations
 
-- CI (`ci.yml`): lint + typecheck + test + build on every PR and push to `main`.
+- CI (`ci.yml`): lint + format + typecheck + test + build on every PR and push to `main`.
 - Release (`release.yml`): `npm publish` triggered by `v*` tags (`NPM_TOKEN` secret).
 - Backend sync: `pnpm sync-openapi` downloads the spec and regenerates; the
   `openapi.json` diff documents the contract change.

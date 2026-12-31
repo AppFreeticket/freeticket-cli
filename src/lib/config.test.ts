@@ -184,8 +184,8 @@ describe("loginTarget", () => {
 describe("config file on disk", () => {
   // CONFIG_PATH is fixed when the module loads, so each test mocks homedir()
   // to a fresh directory and imports a fresh copy. Setting HOME is not enough:
-  // vitest workers keep their own env copy and os.homedir() reads the real
-  // one, so the tests would write to the developer's actual config.
+  // os.homedir() ignores a HOME changed at runtime, so the tests would write to
+  // the developer's actual config. src/test/preload.ts is the general safety net.
   let home: string;
   let path: string;
   const load = async () => {
